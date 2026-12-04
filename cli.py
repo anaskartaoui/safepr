@@ -12,7 +12,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from agents.code_agent import analyser_commit, rapport_en_json
+try:
+    from agents.code_agent import analyser_commit, rapport_en_json
+except ModuleNotFoundError as erreur:
+    sys.exit(
+        f"[safepr] Module manquant : {erreur.name}\n"
+        "[safepr] Active d'abord l'environnement du projet :  source .venv/bin/activate"
+    )
 
 
 def main() -> int:
@@ -30,12 +36,29 @@ def main() -> int:
 
         try:
             llm = ClientLLM(fournisseur=args.fournisseur)
+        except ModuleNotFoundError as erreur:
+            print(f"[safepr] Module manquant : {erreur.name}\n"
+                  "[safepr] Active d'abord l'environnement du projet :  source .venv/bin/activate", file=sys.stderr)
+            return 2
         except (RuntimeError, ValueError) as erreur:
             print(f"[safepr] {erreur}\n[safepr] (ou lance avec --sans-llm)", file=sys.stderr)
             return 2
         print(f"[safepr] LLM : {llm.fournisseur} / {llm.modele}", file=sys.stderr)
 
-    rapport = analyser_commit(args.repo, args.commit, llm)
+    try:
+        rapport = analyser_commit(args.repo, args.commit, llm)
+    except Exception as erreur:
+        code = getattr(erreur, "status_code", None)  # erreurs HTTP renvoyées par l'API du LLM
+        if code is None:
+            raise
+        conseils = {
+            401: "clé API invalide : vérifie la clé dans .env",
+            402: "le compte n'a pas d'offre active : active l'offre gratuite dans la console du fournisseur",
+            404: "modèle inconnu : vérifie LLM_MODELE dans .env",
+            429: "limite de débit atteinte : réessaie plus tard ou change de fournisseur",
+        }
+        print(f"[safepr] Erreur {code} de l'API du LLM : {conseils.get(code, erreur)}", file=sys.stderr)
+        return 3
     texte = rapport_en_json(rapport)
     if args.sortie:
         args.sortie.write_text(texte + "\n", encoding="utf-8")

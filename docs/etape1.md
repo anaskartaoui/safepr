@@ -413,6 +413,56 @@ L'appel réel au LLM **n'a pas encore été testé**, car aucune clé n'est conf
 [safepr] (ou lance avec --sans-llm)
 ```
 
+### 7.5 Premier lancement : « No module named 'openai' »
+
+**Symptôme :**
+
+```
+(base) $ python cli.py --repo ../french-gec --commit HEAD
+ModuleNotFoundError: No module named 'openai'
+```
+
+**Cause :** le `(base)` devant l'invite indique que c'est le Python d'**Anaconda** qui s'exécute, et non celui du projet (`.venv`). Or `openai` n'est installé que dans `.venv` (voir 2.5 de l'étape 0 : chaque projet a son environnement).
+
+**Solution :** activer l'environnement du projet avant de lancer quoi que ce soit :
+
+```bash
+source .venv/bin/activate      # l'invite affiche alors (.venv)
+python cli.py --repo ../french-gec --commit HEAD
+```
+
+**Amélioration du code :** au lieu d'une trace Python illisible, `cli.py` affiche maintenant :
+
+```
+[safepr] Module manquant : openai
+[safepr] Active d'abord l'environnement du projet :  source .venv/bin/activate
+```
+
+### 7.6 Erreur 402 : « You need a subscription to access this API »
+
+**Symptôme :** avec le bon environnement, Mistral refuse la requête.
+
+**Diagnostic, fait avec des requêtes minimales qui n'envoient aucun code :**
+
+| Test | Résultat | Conclusion |
+|---|---|---|
+| Lister les modèles (`models.list()`) | ✅ 51 modèles | La **clé est valide** |
+| Appeler `mistral-medium-latest` | ❌ 402 | — |
+| Appeler `mistral-small-latest`, `open-mistral-nemo`, `codestral-latest` | ❌ 402 | Ça ne dépend pas du modèle |
+
+**Cause :** le compte Mistral n'a **aucune offre activée**. Créer une clé ne suffit pas : l'offre gratuite doit être **choisie dans la console**.
+
+**Solution :** dans https://console.mistral.ai, ouvrir la partie **Abonnement / Billing** et activer l'offre **gratuite** (« Free » ou « Experiment »). Une vérification par numéro de téléphone peut être demandée. Ou passer à Groq (`LLM_FOURNISSEUR=groq`).
+
+**Amélioration du code :** les erreurs HTTP de l'API sont traduites en conseils :
+
+| Code | Message affiché |
+|---|---|
+| 401 | clé API invalide : vérifie la clé dans .env |
+| 402 | le compte n'a pas d'offre active : active l'offre gratuite dans la console du fournisseur |
+| 404 | modèle inconnu : vérifie LLM_MODELE dans .env |
+| 429 | limite de débit atteinte : réessaie plus tard ou change de fournisseur |
+
 ---
 
 ## 8. Résultat obtenu
@@ -483,6 +533,7 @@ python3 -m venv .tools
 
 1. Va sur **https://console.mistral.ai**, crée un compte, puis ouvre **API Keys** et clique sur **Create new key**.
    (Pour Groq : **https://console.groq.com**, puis **API Keys**.)
+   ⚠️ **Mistral : active aussi l'offre gratuite** dans la partie Abonnement / Billing de la console, sinon toutes les requêtes renvoient l'erreur 402 (voir 7.6).
 2. Copie le modèle de configuration :
 
    ```bash
@@ -496,6 +547,8 @@ python3 -m venv .tools
    ```
 
 ### 9.3 Lancer
+
+> ⚠️ **Toujours activer `.venv` d'abord** : l'invite du terminal doit afficher `(.venv)`, pas `(base)`. Voir 7.5.
 
 ```bash
 source .venv/bin/activate
