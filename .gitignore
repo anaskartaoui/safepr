@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# contient une fausse clé Stripe : la protection de push GitHub la bloquerait
+exemples/vuln-sample/

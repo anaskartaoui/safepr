@@ -70,9 +70,9 @@ Les outils détectent, et les agents vérifient et expliquent.
 On construit **un agent à la fois**. Chaque étape doit marcher avant de passer à la suivante.
 
 ### Étape 0 : découvrir les outils (sans code)
-- [ ] Installer `semgrep` et `gitleaks`
-- [ ] Les lancer sur un dépôt existant
-- [ ] Lire les résultats : quelles alertes sont vraies, lesquelles sont des faux positifs ?
+- [x] Installer `semgrep` et `gitleaks`
+- [x] Les lancer sur un dépôt existant
+- [x] Lire les résultats : quelles alertes sont vraies, lesquelles sont des faux positifs ? → [docs/etape0.md](docs/etape0.md)
 
 ### Étape 1 : un seul agent
 - [ ] Script Python qui récupère le diff d'un commit
