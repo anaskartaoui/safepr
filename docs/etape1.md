@@ -400,18 +400,9 @@ Sans LLM, l'« explication » de l'alerte SQL fait **plus de 2 000 caractères**
 1. **C'est illisible pour un développeur.** C'est la meilleure démonstration de l'intérêt du LLM : produire 3 phrases claires et adaptées au code réel.
 2. **Ça coûte des tokens.** Le message est donc coupé à 400 caractères avant l'envoi au LLM.
 
-### 7.4 Pas de clé API dans l'environnement
+### 7.4 Pas de clé API au départ
 
-L'appel réel au LLM **n'a pas encore été testé**, car aucune clé n'est configurée. Ce qui est vérifié :
-
-- toute la chaîne avec un faux LLM (tests) ;
-- la configuration du client pour Mistral et Groq (adresse, modèle) ;
-- un message clair quand la clé manque :
-
-```
-[safepr] Clé API absente : ajoute MISTRAL_API_KEY=... dans le fichier .env
-[safepr] (ou lance avec --sans-llm)
-```
+Au moment d'écrire le code, aucune clé n'était configurée. La chaîne a donc d'abord été vérifiée avec un faux LLM (les tests). Le vrai test avec Groq a eu lieu ensuite, une fois la clé ajoutée : voir la section 8.2.
 
 ### 7.5 Premier lancement : « No module named 'openai' »
 
@@ -467,6 +458,8 @@ python cli.py --repo ../french-gec --commit HEAD
 
 ## 8. Résultat obtenu
 
+### 8.1 Sans LLM
+
 Sortie de `python cli.py --repo <dépôt de test> --commit HEAD --sans-llm` (explications raccourcies) :
 
 ```json
@@ -498,17 +491,49 @@ Sortie de `python cli.py --repo <dépôt de test> --commit HEAD --sans-llm` (exp
 
 ✅ Les deux nouvelles failles sont trouvées. ✅ L'ancienne faille et le piège sont ignorés. ✅ Une entrée par ligne.
 
-Avec le LLM, `type_faille`, `gravite` et `explication` sont remplacés par sa réponse, par exemple :
+### 8.2 Premier test réel avec le LLM (Groq, `gpt-oss-120b`)
 
-```json
-"type_faille": "Injection SQL",
-"gravite": "critique",
-"explication": "Le paramètre name, fourni par l'utilisateur, est collé dans la requête SQL…"
+Après l'ajout de la clé Groq dans `.env` (`LLM_FOURNISSEUR=groq`), l'agent a été lancé sur deux dépôts.
+
+#### a) Sur le dépôt de démonstration (vraies failles)
+
+```bash
+python cli.py --repo <dépôt de démonstration> --commit HEAD
 ```
 
-> Ce dernier extrait est un exemple du format attendu, pas une vraie sortie : la clé API n'est pas encore configurée.
+| Ligne | Sans LLM | Avec le LLM |
+|---|---|---|
+| 18 | `B608`, gravité **haute**, 2 000 caractères en anglais | **Injection SQL**, gravité **critique** |
+| 32 | `B301-1`, gravité **moyenne**, 2 000 caractères en anglais | **Désérialisation non sûre**, gravité **critique** |
 
-Remarque : **sans LLM, la gravité de pickle est « moyenne »**, parce que semgrep classe la règle en WARNING. Or `pickle.loads` sur des données envoyées par l'utilisateur permet d'exécuter du code, ce qui est critique. C'est exactement le genre de jugement qu'on attend du LLM (constat n° 4 de l'étape 0).
+Explication produite pour la ligne 18 :
+
+> « Le code concatène directement la valeur fournie par l'utilisateur (`request.args.get("name")`) dans la requête SQL, ce qui permet une injection SQL. Un attaquant peut fournir une chaîne contenant des caractères SQL (ex. `' OR 1=1 --`) pour récupérer ou modifier les données de la table users. Il faut remplacer la concaténation par une requête paramétrée, par exemple `cur.execute("SELECT * FROM users WHERE name = ?", (name,))`. »
+
+**Ce que le LLM apporte :**
+
+1. **Un nom de faille compréhensible** au lieu d'un code (`B608` devient « Injection SQL »).
+2. **Une gravité corrigée** : `pickle` passe de « moyenne » à « critique », ce qui est juste puisque les données viennent de l'utilisateur. C'était le constat n° 4 de l'étape 0.
+3. **Une explication adaptée au code réel**, en français : il cite la vraie variable et donne la correction exacte pour cette ligne.
+
+**⚠️ Un conseil discutable :** pour pickle, le LLM propose comme alternative « jsonpickle avec restrictions ». Or `jsonpickle` peut lui aussi exécuter du code lors du chargement. Le reste de la réponse (passer à JSON) est bon, mais **une explication de LLM n'est pas parole d'évangile**. C'est une raison de plus pour l'agent Vérificateur (étape 3) et pour garder l'humain dans la boucle.
+
+#### b) Sur `french-gec` (vrai projet, sans vraie faille)
+
+```bash
+python cli.py --repo ../french-gec --commit HEAD
+```
+
+semgrep remonte deux alertes `B101` (« assert utilisé »), toutes deux dans des **fichiers de tests**. L'étape 0 avait établi que ce sont des **faux positifs**.
+
+| Fichier | Réponse du LLM |
+|---|---|
+| `test/test_corrector.py:7` | `type_faille: "Aucun"`. « L'assertion se trouve dans un fichier de tests, ce qui est un usage légitime […]. Aucun correctif n'est nécessaire. » ✅ |
+| `test/test_data.py:10` | `type_faille: "Utilisation d'assert"`. Il explique le risque, puis note « dans le code fourni il s'agit d'un test », mais conseille quand même de corriger. ⚠️ |
+
+**Constat important :** pour **deux alertes identiques**, le LLM rend **deux verdicts différents**. Il reconnaît bien le faux positif la première fois, mais n'a **aucun champ pour le dire clairement**. Le format actuel (`type_faille`, `gravite`, `explication`) suppose que chaque alerte est une vraie faille. Il a donc dû écrire « Aucun » dans `type_faille`, ce qui détourne le champ.
+
+**Conséquence pour l'étape 3 :** l'agent Vérificateur devra produire un **verdict explicite**, par exemple `"vraie_faille" | "faux_positif" | "a_verifier"`, avec sa justification. Le rapport final pourra alors retirer les faux positifs au lieu de les expliquer.
 
 ---
 
@@ -578,6 +603,7 @@ python -m pytest -v                                          # lancer les tests
 | L'agent ne **rejette** pas encore les faux positifs : il explique tout | C'est le rôle de l'agent Vérificateur | Étape 3 |
 | Une requête au LLM par alerte | Simple et fiable ; un commit a rarement beaucoup d'alertes | À optimiser si les quotas posent problème |
 | Les commits de fusion (*merge*) ne sont pas gérés | Une PR s'analyse commit par commit | Étape 5 (API) |
-| Appel réel au LLM pas encore testé | Il faut une clé API | Dès que la clé est dans `.env` |
+| Pas de champ « verdict » : le LLM ne peut pas dire clairement « faux positif » (voir 8.2 b) | L'agent Code explique, il ne juge pas encore | Étape 3 (Vérificateur) |
+| Mistral non testé (offre gratuite non activée, erreur 402) | Groq fonctionne | Quand l'offre gratuite Mistral sera activée |
 
 **Étape suivante → Étape 2 :** ajouter l'agent **Secrets** (gitleaks), l'agent **Dépendances** (pip-audit) et l'**Orchestrateur** qui choisit quels experts appeler selon les fichiers modifiés, avec LangGraph.
