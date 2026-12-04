@@ -59,7 +59,7 @@ Les outils détectent, et les agents vérifient et expliquent.
 
 - **Langage :** Python
 - **Orchestration des agents :** LangGraph
-- **LLM :** Mistral (API)
+- **LLM :** Mistral (offre gratuite) par défaut, Groq en option, interchangeables via `.env`
 - **Outils de sécurité :** gitleaks, semgrep, bandit, pip-audit
 - **Livraison :** FastAPI, Docker
 
@@ -75,9 +75,9 @@ On construit **un agent à la fois**. Chaque étape doit marcher avant de passer
 - [x] Lire les résultats : quelles alertes sont vraies, lesquelles sont des faux positifs ? → [docs/etape0.md](docs/etape0.md)
 
 ### Étape 1 : un seul agent
-- [ ] Script Python qui récupère le diff d'un commit
-- [ ] Agent **Code** : lance `semgrep` sur les fichiers modifiés et explique chaque alerte
-- [ ] Sortie en JSON strict : fichier, ligne, type de faille, gravité, explication
+- [x] Script Python qui récupère le diff d'un commit
+- [x] Agent **Code** : lance `semgrep` sur les fichiers modifiés et explique chaque alerte
+- [x] Sortie en JSON strict : fichier, ligne, type de faille, gravité, explication → [docs/etape1.md](docs/etape1.md)
 
 ### Étape 2 : les autres experts
 - [ ] Agent **Secrets** avec `gitleaks`
@@ -127,14 +127,17 @@ $$\text{rappel} = \frac{\text{vraies failles signalées}}{\text{failles réelles
 
 ---
 
-## Structure du dépôt (prévue)
+## Structure du dépôt
 
 ```
 safepr/
-├── agents/          # un fichier par agent
-├── tools/           # appels à gitleaks, semgrep, bandit, pip-audit
-├── evaluation/      # jeu de test et scripts de mesure
-├── api/             # FastAPI
+├── cli.py           # point d'entrée en ligne de commande
+├── agents/          # un fichier par agent (+ llm.py : accès au LLM)
+├── tools/           # appels à git, semgrep, gitleaks, bandit, pip-audit
+├── tests/           # tests automatiques (pytest)
+├── docs/            # explication détaillée de chaque étape
+├── evaluation/      # jeu de test et scripts de mesure   (à venir)
+├── api/             # FastAPI                            (à venir)
 ├── Dockerfile
 └── README.md
 ```

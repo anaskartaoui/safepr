@@ -162,6 +162,8 @@ mv gitleaks .venv/bin/
 
 **c) Annuler les modifications de l'Anaconda principal :** désinstaller semgrep et remettre les anciennes versions des bibliothèques.
 
+> 🔁 **Mise à jour (étape 1) :** semgrep et gitleaks ont ensuite été déplacés dans un environnement séparé, `.tools/`, à cause d'un conflit avec la bibliothèque du LLM. Voir [etape1.md, section 7.1](etape1.md#71-conflit-entre-semgrep-et-la-bibliothèque-du-llm).
+
 **Versions finales :**
 
 | Outil | Version |

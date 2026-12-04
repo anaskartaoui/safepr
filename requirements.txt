@@ -1,0 +1,7 @@
+# Dépendances Python de SafePR (environnement .venv)
+openai>=1.50        # client unique pour Mistral et Groq (API compatibles OpenAI)
+pydantic>=2.7       # validation du JSON produit par le LLM
+python-dotenv>=1.0  # lecture du fichier .env (clés API)
+pytest>=8           # tests
+bandit              # outil de sécurité (étape 2)
+pip-audit           # outil de sécurité (étape 2)

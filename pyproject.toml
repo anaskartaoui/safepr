@@ -1,0 +1,9 @@
+[project]
+name = "safepr"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["semgrep: test qui lance le vrai semgrep (réseau nécessaire pour télécharger les règles)"]
